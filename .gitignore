@@ -13,3 +13,4 @@ build/
 /internat/settings.txt
 uv.lock
 .cloudflare/
+drafts/
