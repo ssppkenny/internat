@@ -563,15 +563,16 @@ def test_book_toml_wires_comments_script() -> None:
     assert (repo_root / "site" / "theme" / "count.js").is_file()
 
 
-def test_updates_page_shows_full_history(outline: Path, tmp_path: Path) -> None:
+def test_updates_page_shows_last_three_weeks(outline: Path, tmp_path: Path) -> None:
     updates_file = tmp_path / "updates.json"
     updates = [
-        {
-            "date": f"2026-10-{day:02d}",
-            "chapter": "Учеба",
-            "note": f"Изменение {day}",
-        }
-        for day in range(1, 13)
+        {"date": day, "chapter": "Учеба", "note": note}
+        for day, note in [
+            ("2026-12-03", "самое новое"),
+            ("2026-11-13", "на границе"),
+            ("2026-11-12", "слишком старое"),
+            ("2026-10-31", "очень старое"),
+        ]
     ]
     updates_file.write_text(json.dumps(updates, ensure_ascii=False), encoding="utf-8")
 
@@ -587,7 +588,9 @@ def test_updates_page_shows_full_history(outline: Path, tmp_path: Path) -> None:
     page = (tmp_path / "src" / "chto-novogo.md").read_text(encoding="utf-8")
     assert "- [Что нового](chto-novogo.md)" in summary
     assert page.startswith("# Что нового\n")
-    assert page.count("- **[Учеба](part2/ucheba.md)**") == 12
-    assert "Изменение 12" in page
-    assert "Изменение 2" in page
-    assert "Изменение 1" in page
+    assert "за последние три недели" in page
+    assert page.count("- **[Учеба](part2/ucheba.md)**") == 2
+    assert "самое новое" in page
+    assert "на границе" in page
+    assert "слишком старое" not in page
+    assert "31 октября" not in page

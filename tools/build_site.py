@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +22,7 @@ PHOTOS_DIR = REPO_ROOT / "Photos"
 VERSION_FILE = REPO_ROOT / "VERSION"
 UPDATES_FILE = REPO_ROOT / "site" / "updates.json"
 UPDATES_PAGE = "chto-novogo.md"
+UPDATES_WINDOW = timedelta(weeks=3)
 
 TRANSLIT = {
     "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
@@ -166,15 +167,23 @@ def render_updates_page(
     lines = [
         "# Что нового",
         "",
-        "Все обновления книги — новые сверху, чтобы не перечитывать всё заново. История ведётся с 31 октября 2026 года.",
+        "Обновления книги за последние три недели — новые сверху. Тем, кто заглядывает впервые, лучше читать книгу целиком.",
         "",
     ]
     if not updates:
         lines.append("Пока обновлений нет.")
         return "\n".join(lines) + "\n"
 
+    # Counted from the newest update, so the page never ends up empty after a pause.
+    newest = date.fromisoformat(updates[0]["date"])
+    recent = [
+        item
+        for item in updates
+        if newest - date.fromisoformat(item["date"]) < UPDATES_WINDOW
+    ]
+
     current_date = ""
-    for item in updates:
+    for item in recent:
         if item["date"] != current_date:
             current_date = item["date"]
             if lines[-1] != "":
