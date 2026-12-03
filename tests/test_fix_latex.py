@@ -90,3 +90,32 @@ def test_figure_placement_is_idempotent(tmp_path: Path) -> None:
     assert twice == once
     assert twice.count("\\FloatBarrier") == 1
     assert "[htbp][htbp]" not in twice
+
+
+def test_almost_fitting_photos_may_shrink(tmp_path: Path) -> None:
+    # pandoc 3.x on a laptop wraps images in \pandocbounded, the older one on CI does not
+    new = (
+        "\\begin{figure}\n\\centering\n"
+        "\\pandocbounded{\\includegraphics[keepaspectratio,alt={Наш\n"
+        "класс}]{Photos/Gorki.jpg}}\n\\caption{Наш класс}\n\\end{figure}\n"
+    )
+    old = (
+        "\\begin{figure}\n\\centering\n\\includegraphics{Photos/Army.jpg}\n"
+        "\\caption{В снегу}\n\\end{figure}\n"
+    )
+    tex = (
+        "\\documentclass{memoir}\n\\usepackage{graphicx}\n\\begin{document}\n"
+        + new + old + "\\end{document}\n"
+    )
+
+    fixed = run_fix(tex, tmp_path)
+
+    assert "\\usepackage{float}" in fixed
+    assert fixed.index("\\def\\fitphoto") < fixed.index("\\begin{document}")
+    assert fixed.count("\\fitphoto{Photos/") == 2
+    for path in ("Photos/Gorki.jpg", "Photos/Army.jpg"):
+        assert f"\\includegraphics[width=\\linewidth,height=\\fitroom,keepaspectratio]{{{path}}}" in fixed
+    # the untouched float stays as the fallback
+    assert fixed.count("\\begin{figure}[htbp]") == 2
+    assert fixed.count("\\begin{figure}[H]") == 2
+    assert run_fix(fixed, tmp_path) == fixed

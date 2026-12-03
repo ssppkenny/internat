@@ -6,6 +6,57 @@ import sys
 from pathlib import Path
 
 
+# A photo that almost fits the rest of a page is shrunk and kept there, so that
+# it is not pushed onto the page where the next chapter starts.
+SMALLEST_PHOTO_SCALE = "0.7"
+
+FIT_PHOTO_MACRO = r"""\newsavebox{\fitbox}
+\newdimen\fitfull
+\newdimen\fitroom
+\long\def\fitphoto#1#2#3{\par
+\sbox{\fitbox}{\includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{#1}}%
+\fitfull=\ht\fitbox
+% five lines are left for the caption and the space around the photo
+\fitroom=\dimexpr\pagegoal-\pagetotal-5\baselineskip\relax
+\def\fitnext{#3}%
+\ifdim\pagegoal<\maxdimen \ifdim\fitroom<\fitfull \ifdim\fitroom>SCALE\fitfull
+\def\fitnext{#2}%
+\fi\fi\fi
+\fitnext}
+""".replace("SCALE", SMALLEST_PHOTO_SCALE)
+
+FIGURE = re.compile(
+    r"\\begin\{figure\}\[htbp\]\n\\centering\n"
+    r"(?:\\pandocbounded\{)?"
+    r"\\includegraphics(?:\[(?:[^\]{}]|\{[^{}]*\})*\])?\{(?P<path>[^{}]*)\}\}?\n"
+    r"(?P<rest>.*?)\\end\{figure\}",
+    re.S,
+)
+
+
+def _fit_figure(match: re.Match[str]) -> str:
+    path, rest = match["path"], match["rest"]
+    shrunk = (
+        "\\begin{figure}[H]\n\\centering\n"
+        "\\includegraphics[width=\\linewidth,height=\\fitroom,keepaspectratio]"
+        f"{{{path}}}\n{rest}\\end{{figure}}"
+    )
+    return f"\\fitphoto{{{path}}}{{{shrunk}}}{{{match[0]}}}"
+
+
+def fit_photos(tex: str) -> str:
+    if "\\def\\fitphoto" in tex:
+        return tex
+    tex, count = FIGURE.subn(_fit_figure, tex)
+    if not count:
+        return tex
+    return tex.replace(
+        "\\begin{document}",
+        "\\usepackage{float}\n" + FIT_PHOTO_MACRO + "\\begin{document}",
+        1,
+    )
+
+
 def fix(tex: str) -> str:
     tex = tex.replace(r"\usepackage[T1]{fontenc}", r"\usepackage[T2A]{fontenc}")
 
@@ -95,7 +146,7 @@ def fix(tex: str) -> str:
     if "\\FloatBarrier" not in tex:
         tex = re.sub(r"(?m)^(\\(?:section|chapter)\{)", r"\\FloatBarrier\n\1", tex)
 
-    return tex
+    return fit_photos(tex)
 
 
 def main() -> None:
