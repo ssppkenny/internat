@@ -258,17 +258,40 @@
     });
   }
 
+  // The site is rebuilt only on publishing, so a month without updates
+  // can be noticed only here, in the reader's browser.
+  function trimQuietUpdates() {
+    var marker = document.getElementById("updates-newest");
+    if (!marker) return;
+    var quiet = Date.now() - Date.parse(marker.dataset.date);
+    if (!(quiet >= 30 * 24 * 60 * 60 * 1000)) return;
+    var main = marker.parentNode;
+    Array.prototype.slice.call(main.querySelectorAll("ul > li"))
+      .slice(3)
+      .forEach(function (item) { item.remove(); });
+    Array.prototype.slice.call(main.querySelectorAll("ul")).forEach(function (list) {
+      if (list.children.length) return;
+      var heading = list.previousElementSibling;
+      if (heading && heading.tagName === "H2") heading.remove();
+      list.remove();
+    });
+    marker.previousElementSibling.textContent =
+      "Последние три обновления — новые сверху. Тем, кто заглядывает впервые, лучше читать книгу целиком.";
+  }
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {
       splitBookTitle();
       mountSearch();
       mount();
       mountDownloadTracking();
+      trimQuietUpdates();
     });
   } else {
     splitBookTitle();
     mountSearch();
     mount();
     mountDownloadTracking();
+    trimQuietUpdates();
   }
 })();

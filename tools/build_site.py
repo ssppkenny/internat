@@ -23,6 +23,7 @@ VERSION_FILE = REPO_ROOT / "VERSION"
 UPDATES_FILE = REPO_ROOT / "site" / "updates.json"
 UPDATES_PAGE = "chto-novogo.md"
 UPDATES_WINDOW = timedelta(weeks=3)
+UPDATES_MINIMUM = 3
 
 TRANSLIT = {
     "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
@@ -178,8 +179,14 @@ def render_updates_page(
     newest = date.fromisoformat(updates[0]["date"])
     recent = [
         item
-        for item in updates
-        if newest - date.fromisoformat(item["date"]) < UPDATES_WINDOW
+        for index, item in enumerate(updates)
+        if index < UPDATES_MINIMUM
+        or newest - date.fromisoformat(item["date"]) < UPDATES_WINDOW
+    ]
+    # Read by theme/custom.js: after a month of silence only the latest ones stay.
+    lines += [
+        f'<div id="updates-newest" data-date="{newest.isoformat()}"></div>',
+        "",
     ]
 
     current_date = ""

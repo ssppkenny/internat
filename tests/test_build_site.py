@@ -569,6 +569,8 @@ def test_updates_page_shows_last_three_weeks(outline: Path, tmp_path: Path) -> N
         {"date": day, "chapter": "Учеба", "note": note}
         for day, note in [
             ("2026-12-03", "самое новое"),
+            ("2026-12-01", "тоже новое"),
+            ("2026-11-20", "недавнее"),
             ("2026-11-13", "на границе"),
             ("2026-11-12", "слишком старое"),
             ("2026-10-31", "очень старое"),
@@ -589,8 +591,38 @@ def test_updates_page_shows_last_three_weeks(outline: Path, tmp_path: Path) -> N
     assert "- [Что нового](chto-novogo.md)" in summary
     assert page.startswith("# Что нового\n")
     assert "за последние три недели" in page
-    assert page.count("- **[Учеба](part2/ucheba.md)**") == 2
+    assert page.count("- **[Учеба](part2/ucheba.md)**") == 4
     assert "самое новое" in page
     assert "на границе" in page
     assert "слишком старое" not in page
     assert "31 октября" not in page
+
+
+def test_updates_page_always_keeps_three_latest(outline: Path, tmp_path: Path) -> None:
+    updates_file = tmp_path / "updates.json"
+    updates = [
+        {"date": day, "chapter": "Учеба", "note": note}
+        for day, note in [
+            ("2026-12-03", "первое"),
+            ("2026-10-20", "второе"),
+            ("2026-10-10", "третье"),
+            ("2026-10-01", "четвертое"),
+        ]
+    ]
+    updates_file.write_text(json.dumps(updates, ensure_ascii=False), encoding="utf-8")
+
+    build(
+        outline,
+        tmp_path / "src",
+        tmp_path / "build",
+        photos_dir=tmp_path / "Photos",
+        updates_file=updates_file,
+    )
+
+    page = (tmp_path / "src" / "chto-novogo.md").read_text(encoding="utf-8")
+    assert page.count("- **[Учеба](part2/ucheba.md)**") == 3
+    assert "третье" in page
+    assert "четвертое" not in page
+    # The browser needs this date to notice a month without updates.
+    assert 'id="updates-newest" data-date="2026-12-03"' in page
+
