@@ -74,7 +74,7 @@ def test_figures_get_here_placement_and_barriers(tmp_path: Path) -> None:
     assert "\\begin{figure}[htbp]" in fixed
     assert "\\FloatBarrier\n\\chapter{One}" in fixed
     assert "\\FloatBarrier\n\\section{First}" in fixed
-    assert "\\FloatBarrier\n\\section{Second}" in fixed
+    assert "\\clearpage\n\\section{Second}" in fixed
 
 
 def test_figure_placement_is_idempotent(tmp_path: Path) -> None:
@@ -88,7 +88,7 @@ def test_figure_placement_is_idempotent(tmp_path: Path) -> None:
     once = run_fix(tex, tmp_path)
     twice = run_fix(once, tmp_path)
     assert twice == once
-    assert twice.count("\\FloatBarrier") == 1
+    assert twice.count("\\clearpage") == 1
     assert "[htbp][htbp]" not in twice
 
 
@@ -118,4 +118,23 @@ def test_almost_fitting_photos_may_shrink(tmp_path: Path) -> None:
     # the untouched float stays as the fallback
     assert fixed.count("\\begin{figure}[htbp]") == 2
     assert fixed.count("\\begin{figure}[H]") == 2
+    assert run_fix(fixed, tmp_path) == fixed
+
+
+def test_every_chapter_of_the_book_starts_on_a_new_page(tmp_path: Path) -> None:
+    # pandoc: parts of the book are \chapter, the chapters inside them are \section
+    tex = (
+        "\\documentclass{memoir}\n\\begin{document}\n"
+        "\\chapter{Начало}\\label{a}\n\n"
+        "\\section{Первая\nглава}\\label{b}\n\nтекст\n\n"
+        "\\section{Вторая}\\label{c}\n\n\\subsection{Подзаголовок}\n\nтекст\n"
+        "\\end{document}\n"
+    )
+
+    fixed = run_fix(tex, tmp_path)
+
+    assert "\\clearpage\n\\section{Вторая}" in fixed
+    # the title of a part stays on one page with its first chapter
+    assert "\\FloatBarrier\n\\section{Первая" in fixed
+    assert fixed.count("\\clearpage") == 1
     assert run_fix(fixed, tmp_path) == fixed

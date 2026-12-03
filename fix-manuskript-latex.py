@@ -57,6 +57,22 @@ def fit_photos(tex: str) -> str:
     )
 
 
+def new_page_for_each_chapter(tex: str) -> str:
+    r"""Start every chapter of the book (a LaTeX section) on a new page.
+
+    The first one after a part title stays under that title. \clearpage also
+    puts out waiting photos, so none can share a page with the next chapter.
+    """
+    pieces = re.split(r"\\FloatBarrier\n(?=\\section\{)", tex)
+    result = pieces[0]
+    for piece in pieces[1:]:
+        part_title_only = re.search(
+            r"\\chapter\{(?:[^{}]|\{[^{}]*\})*\}(?:\\label\{[^{}]*\})?\s*$", result
+        )
+        result += ("\\FloatBarrier\n" if part_title_only else "\\clearpage\n") + piece
+    return result
+
+
 def fix(tex: str) -> str:
     tex = tex.replace(r"\usepackage[T1]{fontenc}", r"\usepackage[T2A]{fontenc}")
 
@@ -143,10 +159,10 @@ def fix(tex: str) -> str:
     # Let floats sit next to their text, but never drift past a heading
     tex = re.sub(r"\\begin\{figure\}(?!\[)", r"\\begin{figure}[htbp]", tex)
 
-    if "\\FloatBarrier" not in tex:
+    if "\\FloatBarrier" not in tex and "\\clearpage\n\\section{" not in tex:
         tex = re.sub(r"(?m)^(\\(?:section|chapter)\{)", r"\\FloatBarrier\n\1", tex)
 
-    return fit_photos(tex)
+    return fit_photos(new_page_for_each_chapter(tex))
 
 
 def main() -> None:
