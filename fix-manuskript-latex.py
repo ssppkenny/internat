@@ -10,6 +10,12 @@ from pathlib import Path
 # it is not pushed onto the page where the next chapter starts.
 SMALLEST_PHOTO_SCALE = "0.7"
 
+# Photos that are printed smaller in the PDF, as a share of the text height.
+PHOTO_HEIGHTS = {
+    "Photos/ArmyFirstDays.jpg": "0.38",
+    "Photos/Army.jpg": "0.38",
+}
+
 FIT_PHOTO_MACRO = r"""\newsavebox{\fitbox}
 \newdimen\fitfull
 \newdimen\fitroom
@@ -36,6 +42,12 @@ FIGURE = re.compile(
 
 def _fit_figure(match: re.Match[str]) -> str:
     path, rest = match["path"], match["rest"]
+    if path in PHOTO_HEIGHTS:
+        return (
+            "\\begin{figure}[htbp]\n\\centering\n"
+            f"\\includegraphics[width=\\linewidth,height={PHOTO_HEIGHTS[path]}"
+            f"\\textheight,keepaspectratio]{{{path}}}\n{rest}\\end{{figure}}"
+        )
     shrunk = (
         "\\begin{figure}[H]\n\\centering\n"
         "\\includegraphics[width=\\linewidth,height=\\fitroom,keepaspectratio]"
@@ -71,6 +83,16 @@ def new_page_for_each_chapter(tex: str) -> str:
         )
         result += ("\\FloatBarrier\n" if part_title_only else "\\clearpage\n") + piece
     return result
+
+
+# A subheading inside a chapter: a paragraph that is bold italic as a whole.
+SUBHEADING = re.compile(
+    r"(?<=\n\n)(?=\\textbf\{\\emph\{(?:[^{}]|\{[^{}]*\})*\}\}\n\n)"
+)
+
+
+def keep_photos_before_subheadings(tex: str) -> str:
+    return SUBHEADING.sub(lambda _: "\\FloatBarrier\n", tex)
 
 
 def fix(tex: str) -> str:
@@ -162,7 +184,9 @@ def fix(tex: str) -> str:
     if "\\FloatBarrier" not in tex and "\\clearpage\n\\section{" not in tex:
         tex = re.sub(r"(?m)^(\\(?:section|chapter)\{)", r"\\FloatBarrier\n\1", tex)
 
-    return fit_photos(new_page_for_each_chapter(tex))
+    return keep_photos_before_subheadings(
+        fit_photos(new_page_for_each_chapter(tex))
+    )
 
 
 def main() -> None:

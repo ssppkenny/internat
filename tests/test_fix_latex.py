@@ -100,7 +100,7 @@ def test_almost_fitting_photos_may_shrink(tmp_path: Path) -> None:
         "класс}]{Photos/Gorki.jpg}}\n\\caption{Наш класс}\n\\end{figure}\n"
     )
     old = (
-        "\\begin{figure}\n\\centering\n\\includegraphics{Photos/Army.jpg}\n"
+        "\\begin{figure}\n\\centering\n\\includegraphics{Photos/Kolhoz.jpg}\n"
         "\\caption{В снегу}\n\\end{figure}\n"
     )
     tex = (
@@ -113,7 +113,7 @@ def test_almost_fitting_photos_may_shrink(tmp_path: Path) -> None:
     assert "\\usepackage{float}" in fixed
     assert fixed.index("\\def\\fitphoto") < fixed.index("\\begin{document}")
     assert fixed.count("\\fitphoto{Photos/") == 2
-    for path in ("Photos/Gorki.jpg", "Photos/Army.jpg"):
+    for path in ("Photos/Gorki.jpg", "Photos/Kolhoz.jpg"):
         assert f"\\includegraphics[width=\\linewidth,height=\\fitroom,keepaspectratio]{{{path}}}" in fixed
     # the untouched float stays as the fallback
     assert fixed.count("\\begin{figure}[htbp]") == 2
@@ -137,4 +137,46 @@ def test_every_chapter_of_the_book_starts_on_a_new_page(tmp_path: Path) -> None:
     # the title of a part stays on one page with its first chapter
     assert "\\FloatBarrier\n\\section{Первая" in fixed
     assert fixed.count("\\clearpage") == 1
+    assert run_fix(fixed, tmp_path) == fixed
+
+
+def test_photos_do_not_drift_past_a_subheading(tmp_path: Path) -> None:
+    # ***Подзаголовок*** in the manuscript is only a bold italic paragraph in LaTeX
+    tex = (
+        "\\documentclass{memoir}\n\\begin{document}\n\\chapter{One}\n\n"
+        "текст\n\n"
+        "\\textbf{\\emph{Отпуск}}\n\n"
+        "слово \\textbf{\\emph{выделено}} внутри абзаца\n\n"
+        "\\textbf{\\emph{Нет сил обо\nвсём}}\n\nтекст\n"
+        "\\end{document}\n"
+    )
+
+    fixed = run_fix(tex, tmp_path)
+
+    assert "\\FloatBarrier\n\\textbf{\\emph{Отпуск}}" in fixed
+    assert "\\FloatBarrier\n\\textbf{\\emph{Нет сил" in fixed
+    assert "слово \\textbf{\\emph{выделено}}" in fixed
+    assert run_fix(fixed, tmp_path) == fixed
+
+
+def test_two_army_portraits_are_smaller_in_the_pdf(tmp_path: Path) -> None:
+    figure = (
+        "\\begin{figure}\n\\centering\n\\includegraphics{Photos/%s}\n"
+        "\\caption{x}\n\\end{figure}\n\n"
+    )
+    tex = (
+        "\\documentclass{memoir}\n\\begin{document}\n"
+        + figure % "ArmyFirstDays.jpg" + figure % "Army.jpg" + figure % "Taman.jpg"
+        + "\\end{document}\n"
+    )
+
+    fixed = run_fix(tex, tmp_path)
+
+    for name in ("ArmyFirstDays.jpg", "Army.jpg"):
+        assert (
+            "\\includegraphics[width=\\linewidth,height=0.38\\textheight,keepaspectratio]"
+            f"{{Photos/{name}}}" in fixed
+        )
+        assert f"\\fitphoto{{Photos/{name}}}" not in fixed
+    assert "\\fitphoto{Photos/Taman.jpg}" in fixed
     assert run_fix(fixed, tmp_path) == fixed
